@@ -1,0 +1,25 @@
+# Only source files and task documentation belong in this repository.
+*
+!*/
+!/.gitignore
+!/README.md
+!/requirements.txt
+/results/
+.venv/
+__pycache__/
+.cache/
+.git/
+
+!/assets/banner.png
+!/CITATION.cff
+!/docs/running.md
+!/assets/figure-1.png
+!/src/*.py
+!/src/upstream/*.py
+!/src/upstream/LICENSE
+!/src/LICENSE.claude-video
+!/scripts/*.py
+!/task/playbook.md
+!/task/instruction.md
+!/tests/*.py
+!/.github/workflows/check.yml

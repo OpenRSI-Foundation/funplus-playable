@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Please cite the project blog when referring to this work."
+title: "A Self-Updating Ad Creative Playbook"
+authors:
+  - name: "OpenRSI Foundation"
+  - name: "FunPlus"
+url: "https://shidu-ren.github.io/openrsi-funplus-blog/"
+repository-code: "https://github.com/OpenRSI-Foundation/funplus-playable"
