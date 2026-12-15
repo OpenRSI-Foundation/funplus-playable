@@ -1,4 +1,4 @@
-"""Prepare a private working directory from the redacted Hugging Face archive."""
+"""Prepare Dev and Test files from the Hugging Face dataset."""
 import csv
 from decimal import Decimal
 from fractions import Fraction
@@ -17,7 +17,7 @@ from huggingface_hub.utils import get_stored_tokens
 from .protocol import SCHEMA_VERSION, atomic_json, load_json, load_manifest, safe_video_path, sha256_json
 
 DATASET = "OpenRSI-Foundation/funplus-playable"
-# Bind both label files and the reviewed clip inventory. Reject older unmasked media.
+# Verify the split files and video checksums against the published dataset.
 DIGESTS = {
     "dev.csv": "dfac3b3ac15ffdd1d0fba667874c6c5a613e9a8e129978a9f30110741a8ff8f5",
     "test.csv": "9b233a425a291ca9396f0e299e7d265b12ed5ae68e8784184ea2522b3eca7bed",
@@ -28,7 +28,7 @@ DIGESTS = {
 def verify(path, expected):
     with path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
-            raise ValueError("Unexpected dataset content. Use the reviewed redacted snapshot.")
+            raise ValueError("Dataset checksum mismatch. Download the dataset version that matches this code.")
 
 
 def describe(path, relative):

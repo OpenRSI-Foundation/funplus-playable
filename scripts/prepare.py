@@ -1,4 +1,4 @@
-"""Check dataset access or prepare a verified private snapshot."""
+"""Check dataset access or verify and prepare the dataset."""
 import argparse
 import os
 from pathlib import Path
@@ -12,7 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--snapshot", type=Path, help="Existing reviewed snapshot directory")
+    group.add_argument("--snapshot", type=Path, help="Local dataset directory containing the CSV files, SHA256SUMS and clips/")
     group.add_argument("--check-access", action="store_true", help="Check Hub access without downloading clips")
     args = parser.parse_args()
     os.umask(0o077)

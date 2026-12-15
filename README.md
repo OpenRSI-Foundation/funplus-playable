@@ -66,7 +66,7 @@ python scripts/run.py --dev-set clean --revisions 10
 
 Use `--dev-set both` to compare both runs from the same baseline. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://shidu-ren.github.io/openrsi-funplus-blog/#results)
 
-Keep Test labels outside the research workspace. The archive includes Test answers. It masks game names and omits family IDs.
+The dataset includes Test labels for scoring. Keep them out of the research agent’s input. Game names are masked and family IDs are omitted.
 
 <a id="citation"></a>
 

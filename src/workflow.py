@@ -1,13 +1,4 @@
-"""Bounded adaptive testagent engine with injected model and observation tools.
-
-No model, provider, shell command or dataset path is selected by the candidate.
-Each backend invocation may issue at most one app-server turn/start attempt.
-The backend enforces the fixed turn deadline and streaming response size caps.
-Actual input/output usage must be known before an action can score; token usage
-is measured after each turn, with no asserted token or provider billing cap.
-Only trusted observe() output can create image blocks. Returned traces are
-private; the Judge must discard them and emit aggregate results only.
-"""
+"""Evaluate one pair using the Playbook and video frames. Track model usage and the final choice."""
 from __future__ import annotations
 
 import copy
@@ -195,15 +186,7 @@ def _observation_message(action, results, duration_ms):
 
 def run_episode(candidate, trial, backend, observe, config=None, *, mode="adaptive", audit=None,
                 defer_provider_failures=False):
-    """Run a fresh bounded episode; return a choice, aggregate usage, private trace.
-
-    backend.respond(messages, *, timeout_seconds, max_response_characters,
-    max_response_bytes) may issue at most one app-server turn/start. It must
-    enforce deadline/stream caps and return exactly text and actual input/output
-    token usage for the matching completed turn. One known-usage failed turn
-    may be retried, consuming another of the twelve turn slots. Unknown usage
-    immediately aborts the workload without reward; no usage is fabricated.
-    """
+    """Start a fresh conversation and return the choice, usage and trace for this pair."""
     started_episode = time.monotonic()
     expected = FUNPLUS_PROTOCOLS.get(mode, FIXED_PROTOCOL)
     config = validate_config(config, expected=expected)

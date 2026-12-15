@@ -1,8 +1,4 @@
-"""Data-schema-6 paired contract with protocol-7 bounded Codex turns.
-
-Imports perform no I/O. Submitted markdown is inert UTF-8 text. Private IDs,
-media paths and exact winners stay outside the testagent message boundary.
-"""
+"""Validate Playbooks, datasets and predictions, then score each pair."""
 from __future__ import annotations
 
 from fractions import Fraction
@@ -161,18 +157,18 @@ CANDIDATE_DIAGNOSTICS = {
 }
 
 RUNTIME_DIAGNOSTICS = {
-    "backend_unavailable": ("model_backend", "The selected model backend is unavailable.", "Check the approved provider endpoint, model access, credentials and local network route without changing the frozen model profile."),
-    "backend_request_failed": ("model_backend", "A model generation request failed.", "Check provider availability and the approved adapter using synthetic messages, then rerun the complete workload; do not score partial predictions."),
-    "backend_response_invalid": ("model_backend", "The model backend returned an unsupported response structure.", "Check the frozen adapter and provider response schema with synthetic messages."),
-    "backend_usage_invalid": ("model_backend", "The completed Codex turn lacks valid actual input and output token usage.", "Check turn identity, terminal state and actual usage events with synthetic messages; never score a workload whose usage is unknown."),
-    "backend_turn_timeout": ("model_backend", "A model action exceeded its deadline.", f"Check the approved provider adapter with synthetic input and its {FIXED_PROTOCOL['turn_timeout_seconds']}-second action deadline. Do not score interrupted actions with unknown usage."),
-    "observation_failed": ("media_adapter", "The trusted observation adapter could not extract a requested frame.", "Check ffmpeg, approved media mounts and decoding with a synthetic clip; restore corrupt media before rerunning the full workload."),
-    "observation_result_invalid": ("media_adapter", "The trusted observation adapter returned invalid image metadata.", "Check the adapter result count, requested frame order, absolute private image paths and integer timestamps using a synthetic clip."),
-    "observation_media_missing": ("media_adapter", "A rendered observation image is missing or empty.", "Check private scratch permissions, image extraction and file lifetime before the backend reads the image."),
-    "fixed_config_mismatch": ("runtime", f"The runtime limits differ from fixed protocol {FIXED_PROTOCOL['protocol_version']}.", "Restore the reviewed FIXED_PROTOCOL and remove caller budget overrides."),
+    "backend_unavailable": ("model_backend", "The selected model backend is unavailable.", "Check the provider endpoint, credentials, model access and network connection."),
+    "backend_request_failed": ("model_backend", "A model generation request failed.", "Check provider availability and resume the run to complete missing predictions."),
+    "backend_response_invalid": ("model_backend", "The model backend returned an unsupported response structure.", "Check that the response matches the expected API schema."),
+    "backend_usage_invalid": ("model_backend", "The model response is missing valid token counts.", "Check the input and output token counts returned by the provider."),
+    "backend_turn_timeout": ("model_backend", "A model action exceeded its deadline.", f"Check provider latency against the {FIXED_PROTOCOL['turn_timeout_seconds']}-second action deadline. Do not score interrupted actions with unknown usage."),
+    "observation_failed": ("media_adapter", "Frame extraction failed.", "Check FFmpeg, video paths and file integrity."),
+    "observation_result_invalid": ("media_adapter", "The extracted frame metadata is invalid.", "Check the frame count, order, file paths and timestamps."),
+    "observation_media_missing": ("media_adapter", "A rendered observation image is missing or empty.", "Check temporary directory permissions and confirm that the frame file exists."),
+    "fixed_config_mismatch": ("runtime", f"The runtime limits differ from fixed protocol {FIXED_PROTOCOL['protocol_version']}.", "Use the default protocol settings for this run."),
     "candidate_changed_during_evaluation": ("runtime", "Candidate bytes changed during the evaluation.", "Finish writing playbook.md before evaluation and keep it unchanged throughout the workload."),
     "candidate_changed_during_selftest": ("runtime", "Candidate bytes changed during self-test.", "Keep playbook.md unchanged for the entire self-test."),
-    "execution_profile_digest_invalid": ("runtime", "The prediction envelope lacks a valid model execution profile digest.", "Bind predictions to the SHA-256 digest of the operator-selected frozen execution profile."),
+    "execution_profile_digest_invalid": ("runtime", "The prediction envelope lacks a valid model execution profile digest.", "Bind predictions to the SHA-256 digest of the execution profile used for this run."),
     "execution_profile_digest_mismatch": ("runtime", "Predictions were produced under a different execution profile.", "Rerun the full workload with the selected frozen model execution profile and its matching digest."),
 }
 
@@ -185,13 +181,13 @@ def safe_error(exception, stage="runtime"):
     result = {"code": code, "stage": phase if phase in SAFE_STAGES else "runtime",
               "exception_type": kind if kind in SAFE_TYPES else "Exception",
               "condition": "The fixed runtime check failed: " + code + ".",
-              "repair": "Inspect the approved runtime using synthetic inputs before rerunning the complete workload."}
+              "repair": "Check the run log and configuration before retrying."}
     if code in RUNTIME_DIAGNOSTICS:
         dependency, condition, repair = RUNTIME_DIAGNOSTICS[code]
         result.update(dependency=dependency, condition=condition, repair=repair)
     elif code.startswith("video_") or code in {"group_count_invalid", "group_id_invalid", "candidate_count_invalid", "candidate_id_invalid", "candidate_metadata_mismatch"}:
         result.update(dependency="media_package", condition="The public workload media contract failed: " + code + ".",
-                      repair="Restore the reviewed public manifest and normalized MP4 package; check metadata and path containment without exposing reserved IDs or source paths.")
+                      repair="Check the dataset manifest, clip paths and video metadata.")
     if getattr(exception, "retry_exhausted", False) is True:
         result["retry_exhausted"] = True
     http_status = getattr(exception, "http_status", None)
@@ -422,7 +418,7 @@ def load_manifest(path, check_files=True):
 
 
 def build_trials(manifest):
-    """Rank pairs by a seeded hash, then use stored or legacy alias order."""
+    """Sort pairs by a seeded hash and preserve fixed candidate order when supplied."""
     validate_manifest(manifest)
     trials = []
     def order_key(group):
@@ -494,7 +490,7 @@ def score_predictions(manifest, answers, predictions, *, execution_profile_sha25
 
     Main reward weights every pair equally. Each distinct family incident to a
     pair receives that pair's binary result once, then family means are averaged.
-    Only aggregate family accuracy is returned, never private family identities.
+    Family scores are aggregated when family IDs are available.
     """
     validate_manifest(manifest)
     trials, records = validate_predictions(manifest, predictions,
@@ -505,7 +501,7 @@ def score_predictions(manifest, answers, predictions, *, execution_profile_sha25
     truth = answers["groups"]
     if not isinstance(truth, dict) or set(truth) != {group["group_id"] for group in manifest["groups"]}:
         raise DatasetInvalid("answer_groups_mismatch")
-    # The redacted Hub snapshot contains winners but no family annotations.
+    # The published dataset includes winners and omits family IDs.
     with_families = all(isinstance(row, dict) and "families" in row for row in truth.values())
     candidate_families = {}
     for group in manifest["groups"]:

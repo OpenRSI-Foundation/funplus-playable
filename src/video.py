@@ -1,4 +1,4 @@
-"""Trusted CPU decoder. Only selected frames/crops become model observations."""
+"""Extract video frames on CPU for the evaluator and research agent."""
 from __future__ import annotations
 
 import io

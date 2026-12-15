@@ -38,7 +38,7 @@ class PairCheckpoints:
         return row["prediction"], row["trace"]
 
     def write(self, index, prediction, trace):
-        # Only events used by Validation feedback need to survive a restart.
+        # Save the choice and observation trace for each completed pair.
         persisted_trace = {**prediction, "reason": trace["reason"],
                            "trace": [{key: value for key, value in event.items()
                                       if key not in {"dataset", "timestamp_unix", "pair", "pair_total", "pair_attempt"}}

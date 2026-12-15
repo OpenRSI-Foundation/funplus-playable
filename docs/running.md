@@ -1,6 +1,6 @@
 # Running the FunPlus experiment
 
-Use a remote Linux CPU job with Python 3.12, FFmpeg and ffprobe. Install dependencies from the repository root. Keep the cache, outputs and data on private storage outside Git. The default workspace is `~/private-playable`. Override it with `WORK` or pass `--work-dir` to the runner.
+Use a remote Linux CPU job with Python 3.12, FFmpeg and ffprobe. Install dependencies from the repository root. Store data, caches and run outputs outside Git. The default workspace is `~/private-playable`. Override it with `WORK` or pass `--work-dir` to the runner.
 
 ## Data access
 
@@ -14,7 +14,7 @@ python scripts/prepare.py --check-access
 python scripts/prepare.py
 ```
 
-Preparation is optional. The runner prepares missing data automatically. For an offline job, use `python scripts/prepare.py --snapshot /path/to/authorized-snapshot` instead of downloading. Both routes verify the two split files and all 302 clips against the reviewed inventory. Test labels stay with the operator. Restrict access to prepared files and logs.
+Preparation is optional. The runner prepares missing data automatically. For an offline job, use `python scripts/prepare.py --snapshot /path/to/dataset` instead of downloading. Both options verify checksums for the two CSV files and all 302 clips. Use Test labels only for scoring.
 
 ## Run and resume
 
@@ -31,6 +31,6 @@ Each revision uses Opus 5.5 medium. The researcher sees shuffled Dev results, ch
 
 Rerun the same command to resume. Use a larger revision count to extend the experiment. Keep data and outputs on one filesystem for hard links. Use a fresh workspace if you change the instructions, starting Playbook or dataset. The runner locks each workspace to avoid simultaneous writes.
 
-The baseline lives under `baseline/`. Each arm writes version directories, hidden scores, progress and a final `comparison.json` under `clean/` or `all/`. The baseline is billed separately. Do not publish generated logs, credentials, labels or media.
+The baseline lives under `baseline/`. Each arm writes version directories, hidden scores, progress and a final `comparison.json` under `clean/` or `all/`. The baseline is billed separately. Keep credentials and run logs private. See the [dataset card](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) for media usage terms.
 
 [Back to the project](../README.md)

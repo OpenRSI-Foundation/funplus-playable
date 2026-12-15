@@ -146,7 +146,7 @@ def _funplus_connection(timeout_seconds):
 
 
 class FunPlusBackend:
-    """Send only the approved prompt and image blocks to the gateway."""
+    """Send text and PNG images to the FunPlus gateway."""
 
     response_schema = None
     max_output_tokens = 4096

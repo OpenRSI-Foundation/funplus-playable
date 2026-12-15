@@ -1,4 +1,4 @@
-"""Run an answer-free multistep workload and optionally retain private events."""
+"""Run predictions without labels and save progress for each pair."""
 from __future__ import annotations
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
