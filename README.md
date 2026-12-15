@@ -56,7 +56,7 @@ Each round, the [researcher](src/research.py) selects six pairs from shuffled De
 
 ## 🚀 Quick start
 
-On a remote Linux host with Python 3.12, FFmpeg and ffprobe, set `HF_TOKEN` for the [dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) and `PLAYABLE_FUNPLUS_API_KEY` for paid inference.
+On a remote Linux host with Python 3.12, FFmpeg and ffprobe, set `PLAYABLE_FUNPLUS_API_KEY` for paid inference. The [dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) is public and requires no Hugging Face login.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -66,7 +66,7 @@ python scripts/run.py --dev-set clean --revisions 10
 
 Use `--dev-set both` to compare both runs from the same baseline. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://shidu-ren.github.io/openrsi-funplus-blog/#results)
 
-Keep data and outputs private. The archive includes Test answers. It masks game names and omits family IDs.
+Keep Test labels outside the research workspace. The archive includes Test answers. It masks game names and omits family IDs.
 
 <a id="citation"></a>
 

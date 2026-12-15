@@ -4,7 +4,7 @@ Use a remote Linux CPU job with Python 3.12, FFmpeg and ffprobe. Install depende
 
 ## Data access
 
-A GitHub invitation does not grant access to the [private dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable). The operator needs read access to this dataset. Set `HF_TOKEN` via the job secret manager, or use `hf auth login` on the remote host. An explicit token takes precedence, followed by a locally saved token named `funplus-playable`, then the active Hub login. The code never switches your default login.
+The [dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) is public. No Hugging Face login is required. For authenticated downloads, set `HF_TOKEN` or use a saved token named `funplus-playable`.
 
 ```bash
 umask 077
@@ -12,10 +12,7 @@ python -m pip install -r requirements.txt
 export WORK="$HOME/private-playable"
 python scripts/prepare.py --check-access
 python scripts/prepare.py
-unset HF_TOKEN
 ```
-
-A private repository may return 404 when the active token lacks access. Verify the token's selected repositories and check for a stale HF_TOKEN. Changing HF_HOME also changes where the CLI looks for saved credentials. For isolated storage, set HF_HUB_CACHE to a private directory.
 
 Preparation is optional. The runner prepares missing data automatically. For an offline job, use `python scripts/prepare.py --snapshot /path/to/authorized-snapshot` instead of downloading. Both routes verify the two split files and all 302 clips against the reviewed inventory. Test labels stay with the operator. Restrict access to prepared files and logs.
 

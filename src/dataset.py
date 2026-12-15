@@ -120,18 +120,16 @@ def dev_subset(source, target):
 
 
 def hub_token():
-    """Honor explicit job credentials, then the project token, then the CLI login."""
+    """Honor explicit job credentials, then the project token, then anonymous access."""
     if os.environ.get("HF_TOKEN"):
         return os.environ["HF_TOKEN"]
-    return get_stored_tokens().get("funplus-playable") or True
+    return get_stored_tokens().get("funplus-playable") or False
 
 
 def snapshot(*, check_only=False):
     try:
         token = hub_token()
         info = HfApi(token=token).dataset_info(DATASET, files_metadata=True)
-        if not info.private:
-            raise RuntimeError("Expected a restricted dataset. Check its visibility.")
         if check_only:
             return info.sha
         return Path(snapshot_download(repo_id=DATASET, repo_type="dataset", token=token,
@@ -141,9 +139,8 @@ def snapshot(*, check_only=False):
         if code not in (None, 401, 403, 404):
             raise
         raise RuntimeError(
-            f"Cannot read private dataset {DATASET} ({code or 'missing token'}). "
-            "Check the repository name and grant this dataset read access to HF_TOKEN. "
-            "An explicit HF_TOKEN overrides saved logins. Alternatively use --snapshot."
+            f"Cannot read dataset {DATASET} ({code or 'Hub error'}). "
+            "Check the dataset URL and any configured credentials, or use --snapshot."
         ) from None
 
 

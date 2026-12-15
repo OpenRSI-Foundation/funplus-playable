@@ -39,6 +39,15 @@ def frames(observer, alias, budget):
 
 
 class Pipeline(unittest.TestCase):
+    def test_public_dataset_without_credentials(self):
+        with patch.dict("os.environ", {}, clear=True), patch.object(
+                dataset, "get_stored_tokens", return_value={}), patch.object(dataset, "HfApi") as api:
+            info = api.return_value.dataset_info.return_value
+            info.private = False
+            info.sha = "public-revision"
+            self.assertEqual(dataset.snapshot(check_only=True), info.sha)
+            api.assert_called_once_with(token=False)
+
     def test_token_priority(self):
         with patch.dict("os.environ", {}, clear=True), patch.object(
                 dataset, "get_stored_tokens", return_value={"funplus-playable": "project"}):
