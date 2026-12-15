@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "Please cite the project blog when referring to this work."
-title: "A Self-Updating Ad Creative Playbook"
+title: "How RSI Picks Winning Ads Before Launch"
 authors:
   - name: "OpenRSI Foundation"
   - name: "FunPlus"
-url: "https://shidu-ren.github.io/openrsi-funplus-blog/"
+url: "https://index.openrsi.foundation/blog/2026/openrsi-funplus/"
 repository-code: "https://github.com/OpenRSI-Foundation/funplus-playable"

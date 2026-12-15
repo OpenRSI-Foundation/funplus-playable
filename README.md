@@ -1,13 +1,13 @@
 <a id="readme-top"></a>
 
 <p align="center">
-  <a href="https://shidu-ren.github.io/openrsi-funplus-blog/"><img src="assets/banner.png" width="100%" alt="OpenRSI × FunPlus — A Self-Updating Ad Creative Playbook"></a>
+  <a href="https://index.openrsi.foundation/blog/2026/openrsi-funplus/"><img src="assets/banner.png" width="100%" alt="OpenRSI × FunPlus — How RSI Picks Winning Ads Before Launch"></a>
 </p>
 
 <h3 align="center">Learning to predict player interaction from real ad campaigns</h3>
 
 <p align="center">
-  <a href="https://shidu-ren.github.io/openrsi-funplus-blog/"><img src="https://img.shields.io/badge/Project_Blog-C84A13?style=for-the-badge&amp;logo=gitbook&amp;logoColor=white" alt="Project blog"></a>
+  <a href="https://index.openrsi.foundation/blog/2026/openrsi-funplus/"><img src="https://img.shields.io/badge/Project_Blog-C84A13?style=for-the-badge&amp;logo=gitbook&amp;logoColor=white" alt="Project blog"></a>
   <a href="https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable"><img src="https://img.shields.io/badge/Dataset-473A2E?style=for-the-badge&amp;logo=huggingface&amp;logoColor=FFD45A" alt="Dataset"></a>
   <a href="https://github.com/OpenRSI-Foundation/OpenRSI-Index"><img src="https://img.shields.io/badge/OpenRSI_Index-214D70?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="OpenRSI Index"></a>
   <a href="https://funplus.com/"><img src="https://img.shields.io/badge/FunPlus-EF6500?style=for-the-badge" alt="FunPlus"></a>
@@ -36,9 +36,9 @@
 
 ## 📈 Results
 
-[![Figure 1. Opus 5.5 medium accuracy over ten revisions. All Dev and Clean Dev peaked at 58.3% and 66.5% on their respective development sets, and 70% and 77% on the same hidden test.](assets/figure-1.png)](https://shidu-ren.github.io/openrsi-funplus-blog/#opus-hidden-progress)
+[![Figure 1. Opus 5.5 medium accuracy over ten revisions. All Dev and Clean Dev peaked at 58.3% and 66.5% on their respective development sets, and 70% and 77% on the same hidden test.](assets/figure-1.png)](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#clean-vs-all)
 
-**Figure 1.** From a shared 45% baseline, hidden test accuracy peaked at 70% with All Dev and 77% with Clean Dev. [Interactive results ↗](https://shidu-ren.github.io/openrsi-funplus-blog/#opus-hidden-progress)
+**Figure 1.** From a shared 45% baseline, hidden test accuracy peaked at 70% with All Dev and 77% with Clean Dev. [Interactive results ↗](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#clean-vs-all)
 
 <a id="task"></a>
 
@@ -50,7 +50,7 @@
 
 Each round, the [researcher](src/research.py) selects six pairs from shuffled Dev results, reviews one contact sheet per clip and revises the Playbook. The [evaluator](src/evaluator.py) sees the same frames each round (2 FPS, up to 15 per clip) and chooses `C1` or `C2`. Only Dev results feed back into research.
 
-[Baseline Playbook](task/playbook.md) · [See a revision in the blog](https://shidu-ren.github.io/openrsi-funplus-blog/#example)
+[Baseline Playbook](task/playbook.md) · [See a revision in the blog](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#lab)
 
 <a id="quick-start"></a>
 
@@ -64,7 +64,7 @@ python scripts/prepare.py --check-access
 python scripts/run.py --dev-set clean --revisions 10
 ```
 
-Use `--dev-set both` to compare both runs from the same baseline. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://shidu-ren.github.io/openrsi-funplus-blog/#results)
+Use `--dev-set both` to compare both runs from the same baseline. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#models)
 
 The dataset includes Test labels for scoring. Keep them out of the research agent’s input. Game names are masked and family IDs are omitted.
 
@@ -74,11 +74,11 @@ The dataset includes Test labels for scoring. Keep them out of the research agen
 
 ```bibtex
 @misc{openrsi2026funplus,
-  title  = {A Self-Updating Ad Creative Playbook},
+  title  = {How RSI Picks Winning Ads Before Launch},
   author = {{OpenRSI Foundation} and {FunPlus}},
   year   = {2026},
   month  = dec,
-  url    = {https://shidu-ren.github.io/openrsi-funplus-blog/}
+  url    = {https://index.openrsi.foundation/blog/2026/openrsi-funplus/}
 }
 ```
 
