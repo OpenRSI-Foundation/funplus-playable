@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://shidu-ren.github.io/openrsi-funplus-blog/"><img src="https://img.shields.io/badge/Project_Blog-C84A13?style=for-the-badge&amp;logo=gitbook&amp;logoColor=white" alt="Project blog"></a>
-  <a href="https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable"><img src="https://img.shields.io/badge/Private_Dataset-473A2E?style=for-the-badge&amp;logo=huggingface&amp;logoColor=FFD45A" alt="Private Hugging Face dataset"></a>
+  <a href="https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable"><img src="https://img.shields.io/badge/Dataset-473A2E?style=for-the-badge&amp;logo=huggingface&amp;logoColor=FFD45A" alt="Dataset"></a>
   <a href="https://github.com/OpenRSI-Foundation/OpenRSI-Index"><img src="https://img.shields.io/badge/OpenRSI_Index-214D70?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="OpenRSI Index"></a>
   <a href="https://funplus.com/"><img src="https://img.shields.io/badge/FunPlus-EF6500?style=for-the-badge" alt="FunPlus"></a>
 </p>
@@ -56,7 +56,7 @@ Each round, the [researcher](src/research.py) selects six pairs from shuffled De
 
 ## 🚀 Quick start
 
-On a remote Linux host with Python 3.12, FFmpeg and ffprobe, set `HF_TOKEN` for the [private dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) and `PLAYABLE_FUNPLUS_API_KEY` for paid inference.
+On a remote Linux host with Python 3.12, FFmpeg and ffprobe, set `HF_TOKEN` for the [dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) and `PLAYABLE_FUNPLUS_API_KEY` for paid inference.
 
 ```bash
 python -m pip install -r requirements.txt
