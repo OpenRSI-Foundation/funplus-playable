@@ -26,7 +26,7 @@ python scripts/prepare.py --with-test --check-access
 python scripts/run.py --with-test
 ```
 
-The runner validates the private CSV, clip archive and checksums before reconstructing the original split. A judge scores the shared v00 once and every revision of both arms on the same 100 pairs. Only Dev data goes into research prompts. If access fails, the benchmark stops. This split was previously public and shares clips with Dev. It measures performance on held-out pairs.
+The runner validates the private CSV, clip archive and checksums before reconstructing the original split. A judge scores the shared v00 once and every revision of both arms on the same 100 pairs. Only Dev data goes into research prompts. If access fails, the benchmark stops. It measures performance on held-out pairs.
 
 ## Run and resume
 
