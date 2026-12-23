@@ -46,7 +46,7 @@
 
 - **All Dev** · 374 labeled pairs.
 - **Clean Dev** · 209 of those pairs with an absolute interaction-rate gap of at least 0.10.
-- **Hidden Test** · 100 held-out pairs shared by both runs. Some clips also appear in Dev.
+- **Hidden Test** · The reported runs used the same 100 held-out pairs. The public dataset includes Dev only.
 
 Each round, the [researcher](src/research.py) selects six pairs from shuffled Dev results, reviews one contact sheet per clip and revises the Playbook. The [evaluator](src/evaluator.py) sees the same frames each round (2 FPS, up to 15 per clip) and chooses `C1` or `C2`. Only Dev results feed back into research.
 
@@ -66,7 +66,7 @@ python scripts/run.py --dev-set clean --revisions 10
 
 Use `--dev-set both` to compare both runs from the same baseline. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#models)
 
-The dataset includes Test labels for scoring. Keep them out of the research agent’s input. Game names are masked and family IDs are omitted.
+Research feedback and Figure 1 use raw accuracy. The [scoring guide](docs/running.md#scoring) explains the separate normalized reward and API limits.
 
 <a id="citation"></a>
 

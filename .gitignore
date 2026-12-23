@@ -23,3 +23,4 @@ __pycache__/
 !/task/instruction.md
 !/tests/*.py
 !/.github/workflows/check.yml
+!/task/score_spec.json

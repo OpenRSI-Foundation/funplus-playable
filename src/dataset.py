@@ -1,4 +1,4 @@
-"""Prepare Dev and Test files from the Hugging Face dataset."""
+"""Prepare development files from the Hugging Face dataset."""
 import csv
 from decimal import Decimal
 from fractions import Fraction
@@ -20,6 +20,11 @@ DATASET = "OpenRSI-Foundation/funplus-playable"
 # Verify the split files and video checksums against the published dataset.
 DIGESTS = {
     "dev.csv": "dfac3b3ac15ffdd1d0fba667874c6c5a613e9a8e129978a9f30110741a8ff8f5",
+    "SHA256SUMS": "81606fd2fccdbf66e9af34c5963fc263c70beaee5ecdad0bb68cb03ce5a470e3",
+}
+# Previously prepared full snapshots remain usable offline.
+FULL_DIGESTS = {
+    "dev.csv": DIGESTS["dev.csv"],
     "test.csv": "9b233a425a291ca9396f0e299e7d265b12ed5ae68e8784184ea2522b3eca7bed",
     "SHA256SUMS": "b743786521a122a7fc5d7aed1f7ab83e70e99927344e5a85f20c373d12bf81b5",
 }
@@ -45,14 +50,19 @@ def describe(path, relative):
 
 
 def prepare(source, root):
-    for name, digest in DIGESTS.items():
+    full = (source / "test.csv").is_file()
+    digests = FULL_DIGESTS if full else DIGESTS
+    for name, digest in digests.items():
         verify(source / name, digest)
     hashes = {name: digest for digest, name in
               (line.split() for line in (source / "SHA256SUMS").read_text().splitlines())}
-    if len(hashes) != 302:
+    if len(hashes) != (302 if full else 263):
         raise ValueError("Incomplete clip inventory")
     clips, seen, counts = {}, set(), {}
-    for scope, count in (("dev", 374), ("test", 100)):
+    splits = {"dev": 374}
+    if full:
+        splits["test"] = 100
+    for scope, count in splits.items():
         target = root / scope
         groups, answers, stats = [], {}, {}
         with (source / f"{scope}.csv").open(newline="", encoding="utf-8") as stream:
@@ -93,7 +103,7 @@ def prepare(source, root):
         counts[scope] = {"pairs": count, "manifest_sha256": sha256_json(manifest)}
     if clips.keys() != hashes.keys():
         raise ValueError("Clip inventory does not match the pairs")
-    atomic_json(root / "split.json", {"counts": counts, "dataset": DATASET, "digests": DIGESTS})
+    atomic_json(root / "split.json", {"counts": counts, "dataset": DATASET, "digests": digests})
 
 
 def dev_subset(source, target):

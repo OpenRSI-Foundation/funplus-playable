@@ -148,6 +148,8 @@ def _funplus_connection(timeout_seconds):
 class FunPlusBackend:
     """Send text and PNG images to the FunPlus gateway."""
 
+    budget = None
+
     response_schema = None
     max_output_tokens = 4096
 
@@ -326,46 +328,10 @@ class FunPlusBackend:
             },
         }).encode()
         self.request_metadata.update(stage="send_request", request_bytes=len(payload))
-        connection = _funplus_connection(timeout_seconds)
-        try:
-            connection.request("POST", "/v1/messages", payload, {
-                "Authorization": "Bearer " + key,
-                "Content-Type": "application/json",
-                "anthropic-version": "2023-06-01",
-            })
-            self.request_metadata.update(stage="await_headers", sent_seconds=time.monotonic() - started)
-            response = connection.getresponse()
-            self.request_metadata.update(stage="headers_received", http_status=response.status,
-                                         headers_seconds=time.monotonic() - started)
-            request_id = response.getheader("x-litellm-call-id") or response.getheader("request-id")
-            if request_id:
-                self.request_metadata["request_id"] = request_id[:256]
-            try:
-                cost = float(response.getheader("x-litellm-response-cost"))
-            except (TypeError, ValueError):
-                pass
-            else:
-                if math.isfinite(cost) and cost >= 0:
-                    self.request_metadata["response_cost_usd"] = cost
-            if response.status != 200:
-                raise InfrastructureError("backend_http_error", stage="request", http_status=response.status)
-            self.request_metadata["stage"] = "read_body"
-            raw = response.read(MAX_STREAM_BYTES + 1)
-            self.request_metadata.update(stage="parse_response", body_seconds=time.monotonic() - started)
-            if len(raw) > MAX_STREAM_BYTES:
-                raise ValueError("oversized API response")
-            result = strict_json(raw.decode())
-        except InfrastructureError:
-            raise
-        except TimeoutError:
-            raise InfrastructureError("backend_turn_timeout", stage="request") from None
-        except (OSError, http.client.HTTPException):
-            raise InfrastructureError("backend_transport_error", stage="request") from None
-        except ValueError:
-            raise InfrastructureError("backend_response_invalid", stage="request") from None
-        finally:
-            connection.close()
-
+        if FunPlusBackend.budget is None:
+            raise InfrastructureError("api_budget_exhausted", stage="request")
+        with FunPlusBackend.budget.request(self.request_metadata):
+            result = self._send(payload, key, started, timeout_seconds)
         if not isinstance(result, dict) or result.get("model") != self._profile["model"]:
             raise InfrastructureError("backend_response_invalid", stage="request")
         usage = result.get("usage")
@@ -398,6 +364,47 @@ class FunPlusBackend:
         self.request_metadata["stage"] = "complete"
         return {"text": text, **counters}
 
+
+    def _send(self, payload, key, started, timeout_seconds):
+        connection = _funplus_connection(timeout_seconds)
+        try:
+            connection.request("POST", "/v1/messages", payload, {
+                "Authorization": "Bearer " + key,
+                "Content-Type": "application/json",
+                "anthropic-version": "2023-06-01",
+            })
+            self.request_metadata.update(stage="await_headers", sent_seconds=time.monotonic() - started)
+            response = connection.getresponse()
+            self.request_metadata.update(stage="headers_received", http_status=response.status,
+                                         headers_seconds=time.monotonic() - started)
+            request_id = response.getheader("x-litellm-call-id") or response.getheader("request-id")
+            if request_id:
+                self.request_metadata["request_id"] = request_id[:256]
+            try:
+                cost = float(response.getheader("x-litellm-response-cost"))
+            except (TypeError, ValueError):
+                pass
+            else:
+                if math.isfinite(cost) and cost >= 0:
+                    self.request_metadata["response_cost_usd"] = cost
+            if response.status != 200:
+                raise InfrastructureError("backend_http_error", stage="request", http_status=response.status)
+            self.request_metadata["stage"] = "read_body"
+            raw = response.read(MAX_STREAM_BYTES + 1)
+            self.request_metadata.update(stage="parse_response", body_seconds=time.monotonic() - started)
+            if len(raw) > MAX_STREAM_BYTES:
+                raise ValueError("oversized API response")
+            return strict_json(raw.decode())
+        except InfrastructureError:
+            raise
+        except TimeoutError:
+            raise InfrastructureError("backend_turn_timeout", stage="request") from None
+        except (OSError, http.client.HTTPException):
+            raise InfrastructureError("backend_transport_error", stage="request") from None
+        except ValueError:
+            raise InfrastructureError("backend_response_invalid", stage="request") from None
+        finally:
+            connection.close()
 
 def select_backend(profile):
     if profile["transport"] != FUNPLUS_TRANSPORT:

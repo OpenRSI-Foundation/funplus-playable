@@ -7,6 +7,7 @@ from .dataset import dev_subset
 from .evaluator import evaluate_with_resume, usage
 from .protocol import atomic_json, build_trials, load_candidate, load_json, sha256_json
 from .research import revise
+from .scoring import metrics
 
 
 def baseline(data, root):
@@ -21,12 +22,13 @@ def baseline(data, root):
     if not path.exists():
         path.write_bytes(original)
     load_candidate(candidate)
-    scores = {}
-    for scope, target in (("dev", folder), ("test", root / "hidden-test")):
-        _, _, _, result = evaluate_with_resume(data / scope, candidate, target, scope)
-        scores[scope] = result["reward"]
-    atomic_json(root / "summary.json", {"arm": "uniform", "dev": [{"version": "v00", "dev": scores["dev"]}],
-                "hidden_test": scores["test"], "tested_version": "v00", "usage": usage(root)})
+    _, _, _, result = evaluate_with_resume(data / "dev", candidate, folder, "dev")
+    summary = {"arm": "uniform", "dev": [{"version": "v00", "dev": result["accuracy"]}],
+               "dev_reward": result["reward"]}
+    if "test" in load_json(data / "split.json")["counts"]:
+        result = evaluate_with_resume(data / "test", candidate, root / "hidden-test", "test")[3]
+        summary.update(hidden_test=result["accuracy"], hidden_reward=result["reward"], tested_version="v00")
+    atomic_json(root / "summary.json", {**summary, "usage": usage(root)})
     return folder
 
 
@@ -60,7 +62,10 @@ def run_arm(data, baseline, root, arm, *, revisions, joint_review=False, sheet_l
     aliases = {trial["group_id"]: trial["aliases"] for trial in build_trials(manifest)}
     correct = sum(aliases[row["group_id"]][row["choice"]]["candidate_id"]
                   in answers[row["group_id"]]["winners"] for row in rows)
-    score = correct / len(rows)
+    initial = metrics(correct, len(rows))
+    score = initial["accuracy"]
+    dev_rewards = {"v00": initial["reward"]}
+    full = "test" in load_json(data / "split.json")["counts"]
     dev_scores = {"v00": score}
     profile = load_json(baseline / "profile.json")
     profile["datasets"] = {"dev": sha256_json(manifest)}
@@ -83,11 +88,17 @@ def run_arm(data, baseline, root, arm, *, revisions, joint_review=False, sheet_l
             playbook = candidate / "playbook.md"
             if not playbook.exists():
                 playbook.write_text(load_json(path)["playbook"])
-            tests[current.name] = hidden.submit(evaluate_with_resume, data / "test", candidate,
-                                                root / f"hidden-{current.name}", "test")
+            if full:
+                tests[current.name] = hidden.submit(evaluate_with_resume, data / "test", candidate,
+                                                    root / f"hidden-{current.name}", "test")
             manifest, profile, predictions, result = evaluate_with_resume(dev, candidate, current, "dev")
-            score = result["reward"]
+            score = result["accuracy"]
+            dev_rewards[current.name] = result["reward"]
             dev_scores[current.name] = score
             atomic_json(root / "dev-progress.json", dev_scores)
-        test_scores = {version: future.result()[3]["reward"] for version, future in tests.items()}
-    atomic_json(root / "comparison.json", {"dev": dev_scores, "hidden_test": test_scores, "usage": usage(root)})
+        comparison = {"dev": dev_scores, "dev_reward": dev_rewards}
+        if full:
+            results = {version: future.result()[3] for version, future in tests.items()}
+            comparison["hidden_test"] = {v: row["accuracy"] for v, row in results.items()}
+            comparison["hidden_reward"] = {v: row["reward"] for v, row in results.items()}
+    atomic_json(root / "comparison.json", {**comparison, "usage": usage(root)})

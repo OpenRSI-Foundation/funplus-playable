@@ -8,6 +8,9 @@ from unittest.mock import patch
 from PIL import Image
 
 from src import dataset, experiment
+from src.budget import Budget
+from src.protocol import InfrastructureError
+from src.scoring import metrics
 from src.protocol import atomic_json, load_json
 from src.provider import FunPlusBackend
 from src.video import VideoObserver
@@ -55,6 +58,60 @@ class Pipeline(unittest.TestCase):
             with patch.dict("os.environ", {"HF_TOKEN": "job"}):
                 self.assertEqual(dataset.hub_token(), "job")
 
+    def test_normalization(self):
+        for n in (100, 209, 374):
+            rewards = [metrics(i, n)["reward"] for i in range(n + 1)]
+            self.assertEqual(rewards[n // 2], 0)
+            self.assertEqual(rewards[n], 1)
+            self.assertEqual(rewards, sorted(rewards))
+        for correct in (103, 106, 102):
+            self.assertLess(metrics(correct, 209)["reward"], 0.01)
+        self.assertEqual(metrics(50, 100)["accuracy"], .5)
+        self.assertEqual(metrics(50, 100)["reward"], 0)
+        self.assertEqual(metrics(45, 100)["reward"], 0)
+        self.assertGreater(metrics(77, 100)["reward"], 0)
+        with self.assertRaises(ValueError):
+            metrics(2, 3)
+
+    def test_budget_reservations_and_resume(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "budget.json"
+            budget = Budget(path, 2, 3)
+            with budget.request({"response_cost_usd": .2}), budget.request({}):
+                with self.assertRaises(InfrastructureError), budget.request({}):
+                    self.fail()
+            resumed = Budget(path, 2, 3)
+            self.assertEqual(resumed.state["unpriced"], 1)
+            with self.assertRaises(InfrastructureError), resumed.request({}):
+                self.fail()
+            extended = Budget(path, 10, 3)
+            with extended.request({"response_cost_usd": .05}):
+                pass
+            with self.assertRaises(InfrastructureError), extended.request({}):
+                self.fail()
+
+    def test_dev_only(self):
+        def respond(backend, messages, **kwargs):
+            self.assertEqual(backend._scope, "dev")
+            backend.request_metadata = {}
+            output = {"candidate": "C1", "action": "choose"}
+            if backend.response_schema:
+                output = ({"pairs": [f"dev_{i}" for i in range(6)], "hypothesis": "Inspect"}
+                          if "pairs" in backend.response_schema["properties"]
+                          else {"analysis": "Reviewed", "playbook": "Compare visible actions."})
+            return {"text": json.dumps(output), "input_tokens": 1, "output_tokens": 1}
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+                VideoObserver, "fixed_overview", frames), patch.object(FunPlusBackend, "respond", respond):
+            root = Path(folder)
+            fixture(root, "dev", 374)
+            atomic_json(root / "split.json", {"counts": {"dev": 374}})
+            baseline = experiment.baseline(root, root / "baseline")
+            experiment.run_arm(root, baseline, root / "clean", "gap10", revisions=1,
+                               joint_review=True, sheet_layout="video")
+            result = load_json(root / "clean/comparison.json")
+            self.assertNotIn("hidden_test", result)
+            self.assertEqual(result["dev_reward"], {"v00": 1, "v01": 1})
+
     def test_shared_baseline_review_and_resume(self):
         calls = []
 
@@ -77,17 +134,17 @@ class Pipeline(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(
                 VideoObserver, "fixed_overview", frames), patch.object(FunPlusBackend, "respond", respond):
             root = Path(folder)
-            fixture(root, "dev", 210)
-            fixture(root, "test", 2)
-            atomic_json(root / "split.json", {"counts": {"dev": 210, "test": 2}})
+            fixture(root, "dev", 374)
+            fixture(root, "test", 100)
+            atomic_json(root / "split.json", {"counts": {"dev": 374, "test": 100}})
             baseline = experiment.baseline(root, root / "baseline")
-            self.assertEqual(len(calls), 212)
-            for name, arm, count in (("clean", "gap10", 209), ("all", "full", 210)):
+            self.assertEqual(len(calls), 474)
+            for name, arm, count in (("clean", "gap10", 209), ("all", "full", 374)):
                 old = len(calls)
                 for _ in range(2):
                     experiment.run_arm(root, baseline, root / name, arm, revisions=1,
                                        joint_review=True, sheet_layout="video")
-                    self.assertEqual(len(calls), old + count + 2 + 2)
+                    self.assertEqual(len(calls), old + count + 2 + 100)
                 result = load_json(root / name / "comparison.json")
                 self.assertEqual(result["dev"], {"v00": 1, "v01": 1})
                 self.assertEqual(result["hidden_test"], {"v01": 0})

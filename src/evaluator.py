@@ -1,13 +1,12 @@
 """Evaluate one immutable Playbook on a single split."""
 from decimal import Decimal
-import time
 
 from PIL import Image, ImageOps
 from .video import VideoObserver
 from .predictor import run_predictions
 from .protocol import (FUNPLUS_OBSERVATION_MODE, FUNPLUS_PROTOCOLS, FUNPLUS_SCENE_MODE,
-                       InfrastructureError, atomic_json, load_json, load_manifest,
-                       retryable_provider_error, safe_video_path, score_predictions,
+                       atomic_json, load_json, load_manifest,
+                       safe_video_path, score_predictions,
                        sha256_json, strict_json)
 from .provider import FUNPLUS_MODEL, make_profile, validate_profile
 from .upstream.frames import auto_fps, extract_scene_or_uniform
@@ -57,7 +56,7 @@ def evaluate(data, candidate, output, mode, scope):
                                execution_profile_sha256=sha256_json(profile), fixed_config=FUNPLUS_PROTOCOLS[mode])
     atomic_json(output / "predictions.json", predictions)
     atomic_json(output / "score.json", result)
-    print(f"{output.name} {scope}: {result['reward']:.2%} ({result['completed']} pairs)", flush=True)
+    print(f"{output.name} {scope}: accuracy={result['accuracy']:.2%} reward={result['reward']:.4f} ({result['completed']} pairs)", flush=True)
     return manifest, profile, predictions, result
 
 
@@ -84,14 +83,16 @@ def usage(run):
 
 
 def evaluate_with_resume(data, candidate, folder, scope):
-    for attempt in range(4):
-        try:
-            if not (folder / "score.json").exists():
-                return evaluate(data, candidate, folder, FUNPLUS_OBSERVATION_MODE, scope)
-            return (load_json(data / "manifest.json"), load_json(folder / "profile.json"),
-                    load_json(folder / "predictions.json"), load_json(folder / "score.json"))
-        except Exception as error:
-            if attempt == 3 or not isinstance(error, InfrastructureError) or not retryable_provider_error(error, native_video=True):
-                raise
-            print(f"Retrying {folder.name} {scope} from checkpoints after {type(error).__name__}", flush=True)
-            time.sleep(60 * (attempt + 1))
+    # run_predictions already defers failed pairs and performs two retry passes.
+    if not (folder / "score.json").exists():
+        return evaluate(data, candidate, folder, FUNPLUS_OBSERVATION_MODE, scope)
+    manifest = load_json(data / "manifest.json")
+    profile = load_json(folder / "profile.json")
+    predictions = load_json(folder / "predictions.json")
+    if load_candidate(candidate)["sha256"] != predictions["candidate_sha256"]:
+        raise ValueError("Candidate changed since scoring")
+    result = score_predictions(manifest, load_json(data / "answers.json"), predictions,
+                               execution_profile_sha256=sha256_json(profile),
+                               fixed_config=FUNPLUS_PROTOCOLS[FUNPLUS_OBSERVATION_MODE])
+    atomic_json(folder / "score.json", result)
+    return manifest, profile, predictions, result

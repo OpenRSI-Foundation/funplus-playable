@@ -1,0 +1,10 @@
+{
+  "version": "log-gap-v1",
+  "metric": "accuracy",
+  "zero": 0.5,
+  "endpoint": 1.0,
+  "scale": "identity",
+  "floor_method": "Exact standard deviation of the empirical pair bootstrap of v00 accuracy, sqrt(p*(1-p)/n). Frozen before scoring new submissions.",
+  "reference": "Shared Opus 5.5 medium v00, Figure 1 and published development results",
+  "baseline_correct_by_size": {"209": 102, "374": 174, "100": 45}
+}

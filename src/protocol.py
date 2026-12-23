@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fractions import Fraction
+from .scoring import metrics
 import hashlib
 import json
 import os
@@ -118,7 +119,7 @@ class BudgetExhausted(ProtocolError):
 
 
 SAFE_CODES = set("""
-infrastructure_failure fixed_config_mismatch backend_unavailable
+api_budget_exhausted infrastructure_failure fixed_config_mismatch backend_unavailable
 backend_request_failed backend_usage_invalid backend_response_invalid backend_http_error backend_transport_error
 candidate_changed_during_evaluation candidate_changed_during_selftest
 candidate_size_limit candidate_invalid
@@ -533,13 +534,13 @@ def score_predictions(manifest, answers, predictions, *, execution_profile_sha25
         group_id = group["group_id"]
         for family in set(truth[group_id].get("families", {}).values()):
             family_scores.setdefault(family, []).append(correct[group_id])
-    reward = Fraction(sum(correct.values()), len(trials))
+    scores = metrics(sum(correct.values()), len(trials))
     family_macro = None
     if family_scores:
         family_macro = sum(Fraction(sum(v), len(v)) for v in family_scores.values()) / len(family_scores)
-    return {"reward": float(reward), "reward_numerator": reward.numerator, "reward_denominator": reward.denominator,
+    return {**scores,
             "completed": len(trials), "groups": len(trials),
-            "random_expectation": 0.5, "family_macro_accuracy": float(family_macro) if with_families else None}
+            "family_macro_accuracy": float(family_macro) if with_families else None}
 
 
 def atomic_json(path, value):

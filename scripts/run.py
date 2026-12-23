@@ -8,7 +8,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.dataset import prepare_data
 from src.experiment import baseline, run_arm
-from src.provider import FUNPLUS_KEY_ENV
+from src.provider import FUNPLUS_KEY_ENV, FunPlusBackend
+from src.budget import Budget
 
 
 def main():
@@ -17,6 +18,8 @@ def main():
     parser.add_argument("--dev-set", choices=("clean", "all", "both"), default="clean")
     parser.add_argument("--revisions", type=int, default=10, help="Revisions after v00. Zero runs only v00.")
     parser.add_argument("--snapshot", type=Path, help="Use a local Hub snapshot for first preparation")
+    parser.add_argument("--budget-usd", default="250", help="Cumulative workspace admission limit in USD")
+    parser.add_argument("--max-requests", type=int, default=5000, help="Cumulative attempts including retries")
     args = parser.parse_args()
     if args.revisions < 0:
         parser.error("--revisions cannot be negative")
@@ -31,6 +34,7 @@ def main():
             flock(lock, LOCK_EX | LOCK_NB)
         except BlockingIOError:
             parser.error("This workspace already has a running job")
+        FunPlusBackend.budget = Budget(root / "api-budget.json", args.budget_usd, args.max_requests)
         if not data.exists():
             try:
                 prepare_data(data, args.snapshot)
