@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from zipfile import ZipFile
 
 from huggingface_hub import HfApi, snapshot_download
 from huggingface_hub.errors import HfHubHTTPError, LocalTokenNotFoundError
@@ -27,6 +28,14 @@ FULL_DIGESTS = {
     "dev.csv": DIGESTS["dev.csv"],
     "test.csv": "9b233a425a291ca9396f0e299e7d265b12ed5ae68e8784184ea2522b3eca7bed",
     "SHA256SUMS": "b743786521a122a7fc5d7aed1f7ab83e70e99927344e5a85f20c373d12bf81b5",
+}
+
+
+TEST_DATASET = DATASET + "-test"
+TEST_DIGESTS = {
+    "test.csv": FULL_DIGESTS["test.csv"],
+    "SHA256SUMS": "f0b76fbbca66afb9d8db1659431a90d73aa946b736ee728a10dec7f7cd9239a6",
+    "clips.zip": "55816ad290ee2c1dad5522edb46aba6ddf1b212b38324b1111a8f42703e46629",
 }
 
 
@@ -136,6 +145,49 @@ def hub_token():
     return get_stored_tokens().get("funplus-playable") or False
 
 
+def private_snapshot(*, check_only=False, cache_dir=None):
+    token = os.getenv("HF_TEST_TOKEN") or os.getenv("HF_TOKEN") or True
+    try:
+        info = HfApi(token=token).dataset_info(TEST_DATASET)
+        if not info.private:
+            raise RuntimeError("The judge dataset must be private")
+        if check_only:
+            return info.sha
+        return Path(snapshot_download(repo_id=TEST_DATASET, repo_type="dataset", token=token,
+                                      revision=info.sha, cache_dir=cache_dir, allow_patterns=list(TEST_DIGESTS)))
+    except (HfHubHTTPError, LocalTokenNotFoundError):
+        raise RuntimeError("Private Test access required. Set HF_TEST_TOKEN on the judge.") from None
+
+
+def join_snapshots(dev, test, target):
+    """Build the original verified layout inside a temporary judge directory."""
+    for source, files in ((dev, DIGESTS), (test, TEST_DIGESTS)):
+        for name, digest in files.items():
+            verify(source / name, digest)
+    target.mkdir()
+    shutil.copyfile(dev / "dev.csv", target / "dev.csv")
+    shutil.copyfile(test / "test.csv", target / "test.csv")
+    lines = set((dev / "SHA256SUMS").read_bytes().splitlines(True))
+    test_lines = (test / "SHA256SUMS").read_bytes().splitlines(True)
+    lines.update(test_lines)
+    (target / "SHA256SUMS").write_bytes(b"".join(sorted(lines, key=lambda line: line.split()[1])))
+    verify(target / "SHA256SUMS", FULL_DIGESTS["SHA256SUMS"])
+    names = {line.split()[1].decode() for line in test_lines}
+    with ZipFile(test / "clips.zip") as archive:
+        if sorted(archive.namelist()) != sorted(names):
+            raise ValueError("Unexpected Test archive inventory")
+        for line in lines:
+            name = line.split()[1].decode()
+            dest = safe_video_path(target, name, check_exists=False)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if name in names:
+                with archive.open(name) as src, dest.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+            else:
+                shutil.copyfile(dev / name, dest)
+    return target
+
+
 def snapshot(*, check_only=False):
     try:
         token = hub_token()
@@ -154,12 +206,15 @@ def snapshot(*, check_only=False):
         ) from None
 
 
-def prepare_data(output, source=None):
+def prepare_data(output, source=None, *, with_test=False):
     if output.exists():
         raise ValueError("Choose a new output directory")
     source = source or snapshot()
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
         root = Path(staging) / "prepared"
+        if with_test and not (source / "test.csv").exists():
+            test = private_snapshot(cache_dir=str(Path(staging) / "judge-cache"))
+            source = join_snapshots(source, test, Path(staging) / "full")
         prepare(source, root)
         root.rename(output)

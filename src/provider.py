@@ -45,7 +45,7 @@ def _digest(value):
     return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
 
 
-def make_profile(model, datasets, effort="high", *, legacy_funplus=False):
+def make_profile(model, datasets, effort="medium", *, legacy_funplus=False):
     config = FIXED_FUNPLUS_PROTOCOL if model == FUNPLUS_MODEL and not legacy_funplus else FIXED_PROTOCOL
     return validate_profile(
         {

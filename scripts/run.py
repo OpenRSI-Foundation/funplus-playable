@@ -10,16 +10,19 @@ from src.dataset import prepare_data
 from src.experiment import baseline, run_arm
 from src.provider import FUNPLUS_KEY_ENV, FunPlusBackend
 from src.budget import Budget
+from src.protocol import load_json
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-dir", type=Path, default=Path(os.getenv("WORK", "~/private-playable")))
-    parser.add_argument("--dev-set", choices=("clean", "all", "both"), default="clean")
+    parser.add_argument("--dev-set", choices=("clean", "all", "both"), default="both")
     parser.add_argument("--revisions", type=int, default=10, help="Revisions after v00. Zero runs only v00.")
     parser.add_argument("--snapshot", type=Path, help="Use a local Hub snapshot for first preparation")
-    parser.add_argument("--budget-usd", default="250", help="Cumulative workspace admission limit in USD")
-    parser.add_argument("--max-requests", type=int, default=5000, help="Cumulative attempts including retries")
+    parser.add_argument("--budget-usd", default="600", help="Cumulative workspace admission limit in USD")
+    parser.add_argument("--max-requests", type=int, default=15000, help="Cumulative attempts including retries")
+    parser.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="medium")
+    parser.add_argument("--with-test", action="store_true", help="Include private Test on an authorized judge")
     args = parser.parse_args()
     if args.revisions < 0:
         parser.error("--revisions cannot be negative")
@@ -37,12 +40,15 @@ def main():
         FunPlusBackend.budget = Budget(root / "api-budget.json", args.budget_usd, args.max_requests)
         if not data.exists():
             try:
-                prepare_data(data, args.snapshot)
+                prepare_data(data, args.snapshot, with_test=args.with_test)
             except (RuntimeError, ValueError) as exc:
                 parser.error(str(exc))
         elif not (data / "split.json").is_file():
             parser.error("Incomplete preparation. Select a fresh workspace.")
-        shared = baseline(data, root / "baseline")
+        has_test = "test" in load_json(data / "split.json")["counts"]
+        if args.with_test != has_test:
+            parser.error("Test mode and workspace differ. Use --with-test for full data or a fresh work directory.")
+        shared = baseline(data, root / "baseline", effort=args.effort)
         if not args.revisions:
             return
         splits = ("clean", "all") if args.dev_set == "both" else (args.dev_set,)

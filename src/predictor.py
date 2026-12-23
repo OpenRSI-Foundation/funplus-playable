@@ -18,7 +18,7 @@ from .workflow import run_episode
 from .video import VideoObserver
 from .checkpoints import PairCheckpoints
 FUNPLUS_EVALUATION_WORKERS = 4
-PAIR_ATTEMPTS = 3
+PAIR_ATTEMPTS = 4
 PAIR_RETRY_DELAY_SECONDS = 20
 
 

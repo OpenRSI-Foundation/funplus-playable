@@ -1,5 +1,8 @@
 """Offline checks for CI. No campaign data, Hub credentials or model calls."""
 import json
+import hashlib
+from zipfile import ZipFile
+from scripts import run
 from pathlib import Path
 import tempfile
 import unittest
@@ -58,6 +61,56 @@ class Pipeline(unittest.TestCase):
             with patch.dict("os.environ", {"HF_TOKEN": "job"}):
                 self.assertEqual(dataset.hub_token(), "job")
 
+    def test_private_dataset_fails_closed(self):
+        with patch.object(dataset, "HfApi") as api, patch.object(dataset, "snapshot_download") as download:
+            api.return_value.dataset_info.return_value.private = False
+            with self.assertRaises(RuntimeError):
+                dataset.private_snapshot()
+            download.assert_not_called()
+
+    def test_default_arms_and_test_opt_in(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(
+                "os.environ", {run.FUNPLUS_KEY_ENV: "offline"}), patch.object(
+                run, "baseline") as baseline, patch.object(run, "run_arm") as arm:
+            root = Path(folder)
+            atomic_json(root / "data/split.json", {"counts": {"dev": 374}})
+            argv = ["run.py", "--work-dir", folder]
+            with patch("sys.argv", argv):
+                run.main()
+            self.assertEqual(baseline.call_args.kwargs["effort"], "medium")
+            self.assertEqual([c.args[3] for c in arm.call_args_list], ["gap10", "full"])
+            with patch("sys.argv", argv + ["--with-test"]), self.assertRaises(SystemExit):
+                run.main()
+            self.assertEqual(baseline.call_count, 1)
+
+    def test_join_private_snapshot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            dev, test = root / "dev", root / "test"
+            (dev / "clips").mkdir(parents=True)
+            test.mkdir()
+            for source, name in ((dev, "dev"), (test, "test")):
+                (source / f"{name}.csv").write_text(name)
+            (dev / "clips/a.mp4").write_bytes(b"a")
+            with ZipFile(test / "clips.zip", "w") as archive:
+                archive.writestr("clips/b.mp4", b"b")
+                archive.writestr("clips/c.mp4", b"c")
+            lines = [f"{hashlib.sha256(x.encode()).hexdigest()}  clips/{x}.mp4\n" for x in "abc"]
+            (dev / "SHA256SUMS").write_text("".join(lines[:2]))
+            (test / "SHA256SUMS").write_text("".join(lines[1:]))
+            def digests(source):
+                return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                        for p in source.iterdir() if p.is_file()}
+            full = {"SHA256SUMS": hashlib.sha256("".join(lines).encode()).hexdigest()}
+            with patch.multiple(dataset, DIGESTS=digests(dev), TEST_DIGESTS=digests(test), FULL_DIGESTS=full):
+                joined = dataset.join_snapshots(dev, test, root / "joined")
+                self.assertEqual((joined / "clips/a.mp4").read_bytes(), b"a")
+                self.assertEqual((joined / "clips/b.mp4").read_bytes(), b"b")
+                self.assertEqual((joined / "clips/c.mp4").read_bytes(), b"c")
+                (test / "test.csv").write_text("changed")
+                with self.assertRaises(ValueError):
+                    dataset.join_snapshots(dev, test, root / "changed")
+
     def test_normalization(self):
         for n in (100, 209, 374):
             rewards = [metrics(i, n)["reward"] for i in range(n + 1)]
@@ -105,10 +158,13 @@ class Pipeline(unittest.TestCase):
             root = Path(folder)
             fixture(root, "dev", 374)
             atomic_json(root / "split.json", {"counts": {"dev": 374}})
-            baseline = experiment.baseline(root, root / "baseline")
+            baseline = experiment.baseline(root, root / "baseline", effort="high")
+            with self.assertRaises(ValueError):
+                experiment.baseline(root, root / "baseline", effort="medium")
             experiment.run_arm(root, baseline, root / "clean", "gap10", revisions=1,
                                joint_review=True, sheet_layout="video")
             result = load_json(root / "clean/comparison.json")
+            self.assertEqual(load_json(root / "clean/v01/profile.json")["reasoning_effort"], "high")
             self.assertNotIn("hidden_test", result)
             self.assertEqual(result["dev_reward"], {"v00": 1, "v01": 1})
 

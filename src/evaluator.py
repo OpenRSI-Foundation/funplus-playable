@@ -40,10 +40,10 @@ class SceneObserver(VideoObserver):
         return results
 
 
-def evaluate(data, candidate, output, mode, scope):
+def evaluate(data, candidate, output, mode, scope, *, effort="medium"):
     output.mkdir(parents=True, exist_ok=True)
     manifest = load_manifest(data / "manifest.json")
-    profile = make_profile(FUNPLUS_MODEL, {scope: sha256_json(manifest)}, "medium")
+    profile = make_profile(FUNPLUS_MODEL, {scope: sha256_json(manifest)}, effort)
     profile["protocol_sha256"] = sha256_json(FUNPLUS_PROTOCOLS[mode])
     profile = validate_profile(profile)
     atomic_json(output / "profile.json", profile)
@@ -82,10 +82,13 @@ def usage(run):
             for stage, item in result.items()}
 
 
-def evaluate_with_resume(data, candidate, folder, scope):
-    # run_predictions already defers failed pairs and performs two retry passes.
+def evaluate_with_resume(data, candidate, folder, scope, *, effort="medium"):
+    saved = folder / "profile.json"
+    if saved.exists() and load_json(saved)["reasoning_effort"] != effort:
+        raise ValueError("Use a fresh work directory when changing reasoning effort")
+    # run_predictions already defers failed pairs and performs three retry passes.
     if not (folder / "score.json").exists():
-        return evaluate(data, candidate, folder, FUNPLUS_OBSERVATION_MODE, scope)
+        return evaluate(data, candidate, folder, FUNPLUS_OBSERVATION_MODE, scope, effort=effort)
     manifest = load_json(data / "manifest.json")
     profile = load_json(folder / "profile.json")
     predictions = load_json(folder / "predictions.json")

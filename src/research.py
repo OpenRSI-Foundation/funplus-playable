@@ -26,7 +26,7 @@ def research_call(backend, content, schema, audit_path, phase):
                                "additionalProperties": False}
     messages = [{"role": "system", "content": [{"type": "text", "text": RESEARCH}]},
                 {"role": "user", "content": content}]
-    for attempt in range(1, 4):
+    for attempt in range(1, 5):
         started = time.monotonic()
         record = {"phase": phase, "attempt": attempt,
                   "images": sum(block["type"] == "image" for block in content)}
@@ -38,7 +38,7 @@ def research_call(backend, content, schema, audit_path, phase):
         except InfrastructureError as error:
             record.update(error=safe_error(error)["code"], http_status=error.http_status,
                           charged_usage=error.charged_usage)
-            if attempt == 3 or not retryable_provider_error(error, native_video=True):
+            if attempt == 4 or not retryable_provider_error(error, native_video=True):
                 raise
         finally:
             with audit_path.open("a", encoding="utf-8") as output:

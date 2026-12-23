@@ -16,18 +16,29 @@ python scripts/prepare.py
 
 Preparation is optional. The runner prepares missing data automatically. For an offline job, use `python scripts/prepare.py --snapshot /path/to/dataset` instead of downloading. Both options verify dev.csv and all 263 referenced clips. The public download runs Dev only. A complete original offline snapshot still enables independent Test scoring. Keep it in a trusted environment.
 
+### Private benchmark
+
+Only an authorized judge should use `--with-test`. Provide a read token for `OpenRSI-Foundation/funplus-playable-test` through `HF_TEST_TOKEN` or an authenticated Hugging Face login. Keep the workspace and Hub cache private. Use a fresh directory separate from public runs.
+
+```bash
+export WORK="$HOME/private-playable-judge"
+python scripts/prepare.py --with-test --check-access
+python scripts/run.py --with-test
+```
+
+The runner validates the private CSV, clip archive and checksums before reconstructing the original split. A judge scores the shared v00 once and every revision of both arms on the same 100 pairs. Only Dev data goes into research prompts. If access fails, the benchmark stops. This split was previously public and shares clips with Dev. It measures performance on held-out pairs.
+
 ## Run and resume
 
 Set PLAYABLE_FUNPLUS_API_KEY through your job secret manager. These commands send frames and prompts to the FunPlus gateway and incur API charges.
 
 ```bash
-python scripts/run.py --dev-set clean --revisions 10
-python scripts/run.py --dev-set all --revisions 10
+python scripts/run.py
 ```
 
-Use `--dev-set both` to run these sequentially. Both share one v00 evaluated on all 374 Dev pairs and, when provided separately, the held-out pairs. The Clean score uses the 209 matching Dev predictions. Use `--revisions 0` to stop after v00.
+The default `--dev-set both` runs Clean and All sequentially for ten revisions each. Select `--dev-set clean` or `--dev-set all` to run only one. Both share one v00 evaluated on all 374 Dev pairs and, when provided separately, the held-out pairs. The Clean score uses the 209 matching Dev predictions. Use `--revisions 0` to stop after v00.
 
-Each revision uses Opus 5.5 medium. The researcher sees shuffled Dev results, chooses six examples and receives twelve contact sheets in one review. The evaluator sees individual frames at 2 FPS, up to 15 per clip. Dev and hidden Test can overlap, with four workers per split. Only Dev feedback goes to the next revision. Failed pairs retry after the first pass.
+Research and evaluation use Opus 5.5 with `--effort medium` by default. Other choices are `low`, `high`, `xhigh` and `max`, subject to gateway support. Use a new workspace for each effort level. The researcher sees shuffled Dev results, chooses six examples and receives twelve contact sheets in one review. The evaluator sees individual frames at 2 FPS, up to 15 per clip. Dev and hidden Test can overlap, with four workers per split. Only Dev feedback goes to the next revision. Failed pairs retry after the first pass.
 
 Rerun the same command to resume. Use a larger revision count to extend the experiment. Keep data and outputs on one filesystem for hard links. Use a fresh workspace if you change the instructions, starting Playbook or dataset. The runner locks each workspace to avoid simultaneous writes.
 
@@ -45,9 +56,9 @@ The [frozen settings](../task/score_spec.json) use the observed v00 fraction cor
 
 ## API limits and failures
 
-- The runner defaults to `--budget-usd 250 --max-requests 5000` across the workspace, including baseline, both arms, research and retries. The two-arm experiment may require larger limits. Existing workspaces start accounting at first use of the ledger.
+- The runner defaults to `--budget-usd 600 --max-requests 15000` across the workspace, including baseline, both arms, research and retries. Without retries, the default loop uses about 6,244 calls for Dev and research, plus 2,100 with Test enabled. Existing workspaces start accounting at first use of the ledger.
 - A locked workspace shares `api-budget.json` across workers and restarts. Each attempt reserves USD 1 before sending. The gateway's reported amount replaces that reservation. Missing prices and interrupted calls retain the reservation. The runner stops admitting calls at either limit. Actual prices can exceed reservations, so enforce a hard billing cap at the gateway as well.
-- Four workers per active split, eight simultaneous evaluation calls at most. A single research call can overlap Test while Dev is idle. Socket timeout is 300 seconds. A timeout, HTTP 429, 5xx, transport failure or invalid provider response defers that pair. Two additional passes wait 20 and 40 seconds. Research calls use the same backoff and three attempts per request. Other HTTP errors stop the affected stage.
+- Four workers per active split, eight simultaneous evaluation calls at most. A single research call can overlap Test while Dev is idle. Socket timeout is 300 seconds. A timeout, HTTP 429, 5xx, transport failure or invalid provider response defers that pair. Three additional passes wait 20, 40 and 60 seconds. Research calls use the same backoff and four attempts per request. Other HTTP errors stop the affected stage.
 - An exhausted budget, unavailable service or incomplete split produces no new score for that split. Completed pairs are checkpointed. Resolve the outage or explicitly raise limits and resume the same workspace. Never count an unavailable response as an incorrect prediction.
 
 [Back to the project](../README.md)

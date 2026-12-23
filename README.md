@@ -56,15 +56,15 @@ Each round, the [researcher](src/research.py) selects six pairs from shuffled De
 
 ## 🚀 Quick start
 
-On a remote Linux host with Python 3.12, FFmpeg and ffprobe, set `PLAYABLE_FUNPLUS_API_KEY` for paid inference. The [dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) is public and requires no Hugging Face login.
+On a remote Linux host with Python 3.12, FFmpeg and ffprobe, set `PLAYABLE_FUNPLUS_API_KEY` for paid inference. A fresh two-arm Dev run makes about 6,244 requests before retries. The [dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) is public and requires no Hugging Face login.
 
 ```bash
 python -m pip install -r requirements.txt
 python scripts/prepare.py --check-access
-python scripts/run.py --dev-set clean --revisions 10
+python scripts/run.py
 ```
 
-Use `--dev-set both` to compare both runs from the same baseline. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#models)
+By default, both main experiments run sequentially from a shared baseline, each with ten revisions at medium effort. Use `--dev-set clean` or `--dev-set all` for one run. Public runs use Dev only. Authorized judges can opt in to the private test with `--with-test`. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#models)
 
 Research feedback and Figure 1 use raw accuracy. The [scoring guide](docs/running.md#scoring) explains the separate normalized reward and API limits.
 

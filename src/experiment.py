@@ -10,7 +10,7 @@ from .research import revise
 from .scoring import metrics
 
 
-def baseline(data, root):
+def baseline(data, root, *, effort="medium"):
     """Evaluate the same neutral Playbook once for both arms."""
     folder = root / "v00"
     candidate = folder / "candidate"
@@ -22,11 +22,11 @@ def baseline(data, root):
     if not path.exists():
         path.write_bytes(original)
     load_candidate(candidate)
-    _, _, _, result = evaluate_with_resume(data / "dev", candidate, folder, "dev")
+    _, _, _, result = evaluate_with_resume(data / "dev", candidate, folder, "dev", effort=effort)
     summary = {"arm": "uniform", "dev": [{"version": "v00", "dev": result["accuracy"]}],
                "dev_reward": result["reward"]}
     if "test" in load_json(data / "split.json")["counts"]:
-        result = evaluate_with_resume(data / "test", candidate, root / "hidden-test", "test")[3]
+        result = evaluate_with_resume(data / "test", candidate, root / "hidden-test", "test", effort=effort)[3]
         summary.update(hidden_test=result["accuracy"], hidden_reward=result["reward"], tested_version="v00")
     atomic_json(root / "summary.json", {**summary, "usage": usage(root)})
     return folder
@@ -68,6 +68,7 @@ def run_arm(data, baseline, root, arm, *, revisions, joint_review=False, sheet_l
     full = "test" in load_json(data / "split.json")["counts"]
     dev_scores = {"v00": score}
     profile = load_json(baseline / "profile.json")
+    effort = profile["reasoning_effort"]
     profile["datasets"] = {"dev": sha256_json(manifest)}
     with ThreadPoolExecutor(max_workers=1) as hidden:
         tests = {}
@@ -90,8 +91,8 @@ def run_arm(data, baseline, root, arm, *, revisions, joint_review=False, sheet_l
                 playbook.write_text(load_json(path)["playbook"])
             if full:
                 tests[current.name] = hidden.submit(evaluate_with_resume, data / "test", candidate,
-                                                    root / f"hidden-{current.name}", "test")
-            manifest, profile, predictions, result = evaluate_with_resume(dev, candidate, current, "dev")
+                                                    root / f"hidden-{current.name}", "test", effort=effort)
+            manifest, profile, predictions, result = evaluate_with_resume(dev, candidate, current, "dev", effort=effort)
             score = result["accuracy"]
             dev_rewards[current.name] = result["reward"]
             dev_scores[current.name] = score
