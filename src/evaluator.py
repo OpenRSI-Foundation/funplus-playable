@@ -5,7 +5,7 @@ from PIL import Image, ImageOps
 from .video import VideoObserver
 from .predictor import run_predictions
 from .protocol import (FUNPLUS_OBSERVATION_MODE, FUNPLUS_PROTOCOLS, FUNPLUS_SCENE_MODE,
-                       atomic_json, load_json, load_manifest,
+                       atomic_json, load_candidate, load_json, load_manifest,
                        safe_video_path, score_predictions,
                        sha256_json, strict_json)
 from .provider import FUNPLUS_MODEL, make_profile, validate_profile
