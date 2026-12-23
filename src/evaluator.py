@@ -4,7 +4,7 @@ from decimal import Decimal
 from PIL import Image, ImageOps
 from .video import VideoObserver
 from .predictor import run_predictions
-from .protocol import (FUNPLUS_OBSERVATION_MODE, FUNPLUS_PROTOCOLS, FUNPLUS_SCENE_MODE,
+from .protocol import (InfrastructureError, FUNPLUS_OBSERVATION_MODE, FUNPLUS_PROTOCOLS, FUNPLUS_SCENE_MODE,
                        atomic_json, load_candidate, load_json, load_manifest,
                        safe_video_path, score_predictions,
                        sha256_json, strict_json)
@@ -40,7 +40,7 @@ class SceneObserver(VideoObserver):
         return results
 
 
-def evaluate(data, candidate, output, mode, scope, *, effort="medium"):
+def evaluate(data, candidate, output, mode, scope, *, audit, effort="medium"):
     output.mkdir(parents=True, exist_ok=True)
     manifest = load_manifest(data / "manifest.json")
     profile = make_profile(FUNPLUS_MODEL, {scope: sha256_json(manifest)}, effort)
@@ -52,7 +52,7 @@ def evaluate(data, candidate, output, mode, scope, *, effort="medium"):
                                   dataset_scope=scope, audit_dir=output, checkpoint_dir=output / "pairs",
                                   parallel_dev=True, **kwargs)
     answers = load_json(data / "answers.json")
-    result = score_predictions(manifest, answers, predictions,
+    result = score_predictions(manifest, answers, predictions, audit=audit,
                                execution_profile_sha256=sha256_json(profile), fixed_config=FUNPLUS_PROTOCOLS[mode])
     atomic_json(output / "predictions.json", predictions)
     atomic_json(output / "score.json", result)
@@ -62,8 +62,9 @@ def evaluate(data, candidate, output, mode, scope, *, effort="medium"):
 
 def usage(run):
     result = {}
-    for path in sorted([*run.glob("*/playable-events-*.jsonl"), *run.glob("*/research.jsonl")]):
-        stage = path.parent.name if path.name != "research.jsonl" else "research"
+    paths = [*run.glob("*/playable-events-*.jsonl"), *run.glob("*/research.jsonl"), *run.glob("*/audit.jsonl")]
+    for path in sorted(paths):
+        stage = path.stem if path.stem in {"audit", "research"} else path.parent.name
         item = result.setdefault(stage, {"input_tokens": 0, "output_tokens": 0, "requests": 0,
                                          "requests_with_reported_cost": 0, "gateway_cost_usd": Decimal(0)})
         with path.open(encoding="utf-8") as stream:
@@ -82,19 +83,19 @@ def usage(run):
             for stage, item in result.items()}
 
 
-def evaluate_with_resume(data, candidate, folder, scope, *, effort="medium"):
+def evaluate_with_resume(data, candidate, folder, scope, *, audit, effort="medium"):
     saved = folder / "profile.json"
     if saved.exists() and load_json(saved)["reasoning_effort"] != effort:
         raise ValueError("Use a fresh work directory when changing reasoning effort")
     # run_predictions already defers failed pairs and performs three retry passes.
     if not (folder / "score.json").exists():
-        return evaluate(data, candidate, folder, FUNPLUS_OBSERVATION_MODE, scope, effort=effort)
+        return evaluate(data, candidate, folder, FUNPLUS_OBSERVATION_MODE, scope, audit=audit, effort=effort)
     manifest = load_json(data / "manifest.json")
     profile = load_json(folder / "profile.json")
     predictions = load_json(folder / "predictions.json")
     if load_candidate(candidate)["sha256"] != predictions["candidate_sha256"]:
         raise ValueError("Candidate changed since scoring")
-    result = score_predictions(manifest, load_json(data / "answers.json"), predictions,
+    result = score_predictions(manifest, load_json(data / "answers.json"), predictions, audit=audit,
                                execution_profile_sha256=sha256_json(profile),
                                fixed_config=FUNPLUS_PROTOCOLS[FUNPLUS_OBSERVATION_MODE])
     atomic_json(folder / "score.json", result)

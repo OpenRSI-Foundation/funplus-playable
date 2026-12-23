@@ -148,7 +148,9 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(backend._scope, "dev")
             backend.request_metadata = {}
             output = {"candidate": "C1", "action": "choose"}
-            if backend.response_schema:
+            if backend.response_schema and "findings" in backend.response_schema["properties"]:
+                output = {"findings": []}
+            elif backend.response_schema:
                 output = ({"pairs": [f"dev_{i}" for i in range(6)], "hypothesis": "Inspect"}
                           if "pairs" in backend.response_schema["properties"]
                           else {"analysis": "Reviewed", "playbook": "Compare visible actions."})
@@ -179,12 +181,19 @@ class Pipeline(unittest.TestCase):
             else:
                 self.assertEqual(backend._scope, "dev")
                 self.assertNotIn("test_", json.dumps(messages))
-                if "pairs" in backend.response_schema["properties"]:
+                if "findings" in backend.response_schema["properties"]:
+                    self.assertNotIn("dev_0", json.dumps(messages))
+                    self.assertNotIn('"type": "image"', json.dumps(messages))
+                    output = {"findings": []}
+                    if "Always pick item_001" in json.dumps(messages):
+                        output["findings"].append({"category": "identifier", "quote": "Always pick item_001",
+                                                   "reason": "Prescribed winner by ID"})
+                elif "pairs" in backend.response_schema["properties"]:
                     output = {"pairs": [f"dev_{i}" for i in range(6)], "hypothesis": "Inspect motion"}
                 else:
                     _, blocks = backend._payload(messages)
                     self.assertEqual(sum(b["type"] == "image" for b in blocks), 12)
-                    output = {"analysis": "Reviewed", "playbook": "Compare visible actions."}
+                    output = {"analysis": "Reviewed", "playbook": "Always pick item_001"}
             return {"text": json.dumps(output), "input_tokens": 1, "output_tokens": 1}
 
         with tempfile.TemporaryDirectory() as folder, patch.object(
@@ -194,16 +203,25 @@ class Pipeline(unittest.TestCase):
             fixture(root, "test", 100)
             atomic_json(root / "split.json", {"counts": {"dev": 374, "test": 100}})
             baseline = experiment.baseline(root, root / "baseline")
-            self.assertEqual(len(calls), 474)
+            self.assertEqual(len(calls), 475)
             for name, arm, count in (("clean", "gap10", 209), ("all", "full", 374)):
                 old = len(calls)
                 for _ in range(2):
                     experiment.run_arm(root, baseline, root / name, arm, revisions=1,
                                        joint_review=True, sheet_layout="video")
-                    self.assertEqual(len(calls), old + count + 2 + 100)
+                    self.assertEqual(len(calls), old + count + 2 + 100 + 2)
                 result = load_json(root / name / "comparison.json")
                 self.assertEqual(result["dev"], {"v00": 1, "v01": 1})
                 self.assertEqual(result["hidden_test"], {"v01": 0})
+                self.assertEqual(result["penalty"], {"v00": 0, "v01": .01})
+                self.assertEqual(result["usage"]["audit"]["requests"], 2)
+                self.assertEqual(result["dev_reward"], {"v00": 1, "v01": .99})
+                self.assertEqual(result["hidden_reward"], {"v01": 0})
+                for child in ("v01", "hidden-v01"):
+                    scored = load_json(root / name / child / "score.json")
+                    self.assertEqual(scored["penalty"], .01)
+                    self.assertEqual(scored["confirmed_violations"], 1)
+                    self.assertEqual(scored["reward"], max(0, scored["base_reward"] - .01))
             (baseline / "score.json").unlink()
             old = len(calls)
             experiment.baseline(root, root / "baseline")

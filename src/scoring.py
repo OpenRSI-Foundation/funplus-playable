@@ -21,3 +21,16 @@ def metrics(correct, total):
     return {"accuracy": accuracy, "correct": correct, "reward": min(1., max(0., reward)),
             "reward_version": SPEC["version"], "noise_floor": floor,
             "random_expectation": 0.5, "chance_reward": 0.0}
+
+
+def reviewed_metrics(correct, total, audit, candidate_sha256):
+    """Apply each confirmed rule once to the fresh normalized score, never accuracy."""
+    if audit["candidate_sha256"] != candidate_sha256:
+        raise ValueError("Review and prediction Playbooks differ")
+    base = metrics(correct, total)
+    count = len(audit["confirmed"])
+    policy = SPEC["audit"]
+    penalty = min(policy["cap"], count * policy["per_rule"])
+    return {**base, "base_reward": base["reward"], "reward": max(0., base["reward"] - penalty),
+            "audit_version": policy["version"], "audit_policy_sha256": audit["policy_sha256"],
+            "confirmed_violations": count, "penalty": penalty}

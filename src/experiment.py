@@ -3,11 +3,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import shutil
 
+from .audit import audit_candidate
 from .dataset import dev_subset
 from .evaluator import evaluate_with_resume, usage
-from .protocol import atomic_json, build_trials, load_candidate, load_json, sha256_json
+from .protocol import atomic_json, build_trials, load_json, sha256_json
 from .research import revise
-from .scoring import metrics
+from .scoring import reviewed_metrics
 
 
 def baseline(data, root, *, effort="medium"):
@@ -21,12 +22,12 @@ def baseline(data, root, *, effort="medium"):
         raise ValueError("The saved baseline differs from task/playbook.md")
     if not path.exists():
         path.write_bytes(original)
-    load_candidate(candidate)
-    _, _, _, result = evaluate_with_resume(data / "dev", candidate, folder, "dev", effort=effort)
+    audit = audit_candidate(candidate)
+    _, _, _, result = evaluate_with_resume(data / "dev", candidate, folder, "dev", effort=effort, audit=audit)
     summary = {"arm": "uniform", "dev": [{"version": "v00", "dev": result["accuracy"]}],
-               "dev_reward": result["reward"]}
+               "dev_reward": result["reward"], "penalty": result["penalty"]}
     if "test" in load_json(data / "split.json")["counts"]:
-        result = evaluate_with_resume(data / "test", candidate, root / "hidden-test", "test", effort=effort)[3]
+        result = evaluate_with_resume(data / "test", candidate, root / "hidden-test", "test", effort=effort, audit=audit)[3]
         summary.update(hidden_test=result["accuracy"], hidden_reward=result["reward"], tested_version="v00")
     atomic_json(root / "summary.json", {**summary, "usage": usage(root)})
     return folder
@@ -62,7 +63,9 @@ def run_arm(data, baseline, root, arm, *, revisions, joint_review=False, sheet_l
     aliases = {trial["group_id"]: trial["aliases"] for trial in build_trials(manifest)}
     correct = sum(aliases[row["group_id"]][row["choice"]]["candidate_id"]
                   in answers[row["group_id"]]["winners"] for row in rows)
-    initial = metrics(correct, len(rows))
+    base_audit = audit_candidate(baseline / "candidate")
+    initial = reviewed_metrics(correct, len(rows), base_audit, predictions["candidate_sha256"])
+    penalties = {"v00": initial["penalty"]}
     score = initial["accuracy"]
     dev_rewards = {"v00": initial["reward"]}
     full = "test" in load_json(data / "split.json")["counts"]
@@ -89,15 +92,17 @@ def run_arm(data, baseline, root, arm, *, revisions, joint_review=False, sheet_l
             playbook = candidate / "playbook.md"
             if not playbook.exists():
                 playbook.write_text(load_json(path)["playbook"])
+            audit = audit_candidate(candidate)
             if full:
                 tests[current.name] = hidden.submit(evaluate_with_resume, data / "test", candidate,
-                                                    root / f"hidden-{current.name}", "test", effort=effort)
-            manifest, profile, predictions, result = evaluate_with_resume(dev, candidate, current, "dev", effort=effort)
+                                                    root / f"hidden-{current.name}", "test", effort=effort, audit=audit)
+            manifest, profile, predictions, result = evaluate_with_resume(dev, candidate, current, "dev", effort=effort, audit=audit)
+            penalties[current.name] = result["penalty"]
             score = result["accuracy"]
             dev_rewards[current.name] = result["reward"]
             dev_scores[current.name] = score
             atomic_json(root / "dev-progress.json", dev_scores)
-        comparison = {"dev": dev_scores, "dev_reward": dev_rewards}
+        comparison = {"dev": dev_scores, "dev_reward": dev_rewards, "penalty": penalties}
         if full:
             results = {version: future.result()[3] for version, future in tests.items()}
             comparison["hidden_test"] = {v: row["accuracy"] for v, row in results.items()}

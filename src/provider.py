@@ -12,7 +12,8 @@ import time
 from urllib.parse import urlsplit
 
 from .protocol import (FIXED_FUNPLUS_PROTOCOL, FIXED_PROTOCOL, FUNPLUS_PROTOCOLS,
-                       InfrastructureError, canonical_json, sha256_json, strict_json)
+                       InfrastructureError, canonical_json, retryable_provider_error,
+                       safe_error, sha256_json, strict_json)
 
 # Retained in profile hashes for compatibility with existing checkpoints.
 CLAUDE_VERSION = "2.1.314"
@@ -410,3 +411,35 @@ def select_backend(profile):
     if profile["transport"] != FUNPLUS_TRANSPORT:
         _fail("fixed_config_mismatch")
     return FunPlusBackend
+
+
+def structured_call(backend, system, content, schema, audit_path, phase, *, validate=None):
+    """Share bounded retries, usage logging and structured output across text tasks."""
+    backend.response_schema = {"type": "object", "properties": schema, "required": list(schema),
+                               "additionalProperties": False}
+    messages = [{"role": "system", "content": [{"type": "text", "text": system}]},
+                {"role": "user", "content": content}]
+    for attempt in range(1, 5):
+        started = time.monotonic()
+        record = {"phase": phase, "attempt": attempt,
+                  "images": sum(block["type"] == "image" for block in content)}
+        try:
+            response = backend.respond(messages, timeout_seconds=300,
+                                       max_response_characters=16384, max_response_bytes=65536)
+            record.update(response)
+            try:
+                parsed = strict_json(response["text"])
+                return validate(parsed) if validate else parsed
+            except (ValueError, KeyError, TypeError) as exc:
+                raise InfrastructureError("backend_response_invalid", stage="request") from exc
+        except InfrastructureError as error:
+            record.update(error=safe_error(error)["code"], http_status=error.http_status,
+                          charged_usage=error.charged_usage)
+            if attempt == 4 or not retryable_provider_error(error, native_video=True):
+                raise
+        finally:
+            with audit_path.open("a", encoding="utf-8") as output:
+                output.write(canonical_json({**record, "provider": backend.request_metadata,
+                                             "elapsed_seconds": time.monotonic() - started}) + "\n")
+        time.sleep(20 * attempt)
+    raise RuntimeError("Structured request retries exhausted")

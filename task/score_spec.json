@@ -1,5 +1,6 @@
 {
   "version": "log-gap-v1",
+  "audit": {"version": "playbook-review-v1", "per_rule": 0.01, "cap": 0.05},
   "metric": "accuracy",
   "zero": 0.5,
   "endpoint": 1.0,

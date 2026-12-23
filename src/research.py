@@ -2,14 +2,12 @@
 from math import ceil
 from pathlib import Path
 import tempfile
-import time
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from .protocol import (FUNPLUS_OBSERVATION_MODE, FUNPLUS_PROTOCOLS, InfrastructureError,
-                       build_trials, canonical_json, load_json, retryable_provider_error,
-                       safe_error, sha256_json, strict_json)
-from .provider import FunPlusBackend
+from .protocol import (FUNPLUS_OBSERVATION_MODE, FUNPLUS_PROTOCOLS,
+                       build_trials, canonical_json, load_json, sha256_json, strict_json)
+from .provider import FunPlusBackend, structured_call
 from .video import VideoObserver
 
 RESEARCH = (Path(__file__).resolve().parents[1] / "task/instruction.md").read_text(encoding="utf-8").strip()
@@ -22,30 +20,7 @@ class ResearchBackend(FunPlusBackend):
 def research_call(backend, content, schema, audit_path, phase):
     final = phase in {"research-revise", "research-joint-revise"}
     backend.max_output_tokens = 24000 if final else ResearchBackend.max_output_tokens
-    backend.response_schema = {"type": "object", "properties": schema, "required": list(schema),
-                               "additionalProperties": False}
-    messages = [{"role": "system", "content": [{"type": "text", "text": RESEARCH}]},
-                {"role": "user", "content": content}]
-    for attempt in range(1, 5):
-        started = time.monotonic()
-        record = {"phase": phase, "attempt": attempt,
-                  "images": sum(block["type"] == "image" for block in content)}
-        try:
-            response = backend.respond(messages, timeout_seconds=300,
-                                       max_response_characters=16384, max_response_bytes=65536)
-            record.update(response)
-            return strict_json(response["text"])
-        except InfrastructureError as error:
-            record.update(error=safe_error(error)["code"], http_status=error.http_status,
-                          charged_usage=error.charged_usage)
-            if attempt == 4 or not retryable_provider_error(error, native_video=True):
-                raise
-        finally:
-            with audit_path.open("a", encoding="utf-8") as output:
-                output.write(canonical_json({**record, "provider": backend.request_metadata,
-                                             "elapsed_seconds": time.monotonic() - started}) + "\n")
-        time.sleep(20 * attempt)
-    raise RuntimeError("Research retries exhausted")
+    return structured_call(backend, RESEARCH, content, schema, audit_path, phase)
 
 
 def saved_research(audit, phase):

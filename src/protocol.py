@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fractions import Fraction
-from .scoring import metrics
+from .scoring import reviewed_metrics
 import hashlib
 import json
 import os
@@ -486,7 +486,7 @@ def validate_predictions(manifest, predictions, *, execution_profile_sha256=None
     return trials, seen
 
 
-def score_predictions(manifest, answers, predictions, *, execution_profile_sha256=None, fixed_config=None):
+def score_predictions(manifest, answers, predictions, *, audit, execution_profile_sha256=None, fixed_config=None):
     """Score one fixed source winner per pair; family sensitivity is secondary.
 
     Main reward weights every pair equally. Each distinct family incident to a
@@ -534,7 +534,7 @@ def score_predictions(manifest, answers, predictions, *, execution_profile_sha25
         group_id = group["group_id"]
         for family in set(truth[group_id].get("families", {}).values()):
             family_scores.setdefault(family, []).append(correct[group_id])
-    scores = metrics(sum(correct.values()), len(trials))
+    scores = reviewed_metrics(sum(correct.values()), len(trials), audit, predictions["candidate_sha256"])
     family_macro = None
     if family_scores:
         family_macro = sum(Fraction(sum(v), len(v)) for v in family_scores.values()) / len(family_scores)
