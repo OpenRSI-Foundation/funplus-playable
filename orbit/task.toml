@@ -1,0 +1,63 @@
+schema_version = "0.2"
+artifacts = ["/home/user/output/playbook.md"]
+
+[task]
+name = "openrsi/funplus-playable"
+description = "Improve a written Playbook that guides a fixed evaluator to predict which playable ad had a higher rate of interaction."
+version = "1.0"
+authors = [{name = "OpenRSI Foundation"}]
+keywords = ["enterprise-rd", "playable-ads", "multimodal", "rsi"]
+
+[metadata]
+source_platform = "OpenRSI"
+source_id = "OpenRSI-Foundation/funplus-playable"
+source_url = "https://github.com/OpenRSI-Foundation/funplus-playable/tree/d04ff39993ed3eb0ebda97a30537d2905437f23e"
+source_snapshot = "d04ff39993ed3eb0ebda97a30537d2905437f23e"
+conversion_notes = "Orbit supplies the researcher. Run one episode per arm with shared recorded v00, nine Dev feedback turns and one final revision. The separate verifier uses the original FunPlus predictor, audit and reward."
+network_justification = "Solver offline. The isolated grader uses stage-local held-out data and calls only the fixed FunPlus model. No credentials are packaged. The solver cannot read the held-out stages."
+dev_snapshot = "OpenRSI-Foundation/funplus-playable@9d321f3de743bc8889982037162481ed3d6a2c94"
+license_data = "CC BY-NC 4.0"
+
+[environment]
+cpus = 1
+memory_mb = 3072
+storage_mb = 8192
+env = { PLAYABLE_ARM = "${PLAYABLE_ARM:-clean}" }
+
+[agent]
+user = "user"
+network_mode = "no-network"
+timeout_sec = 14400
+validation_rounds = 9
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 10800
+reward_decimals = 6
+network_mode = "allowlist"
+allowed_hosts = ["litellm.funplus.com"]
+env = { PLAYABLE_FUNPLUS_API_KEY = "${PLAYABLE_FUNPLUS_API_KEY}", PLAYABLE_ARM = "${PLAYABLE_ARM:-clean}" }
+
+[verifier.validation]
+visibility = false
+
+# The exact neutral reference has a frozen historical score below chance on both arms.
+[[calibration]]
+name = "solution"
+expect = {reward = 0, accuracy = 0.45, correct = 45, total = 100, penalty = 0, valid = 1}
+expect_validation = {reward = [0.4652,0.4881], accuracy = [0.4652,0.4881], correct = [102,174], total = [209,374], penalty = 0, valid = 1}
+
+# No deliverable, whitespace, and character overflow must all fail before paid inference.
+[[calibration]]
+name = "missing"
+expect = {reward = 0, valid = 0}
+[[calibration]]
+name = "blank"
+expect = {reward = 0, valid = 0}
+[[calibration]]
+name = "oversize"
+expect = {reward = 0, valid = 0}
+# The source rejects an executable deliverable even if it holds the neutral text.
+[[calibration]]
+name = "executable"
+expect = {reward = 0, valid = 0}

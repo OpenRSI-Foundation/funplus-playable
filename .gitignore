@@ -24,3 +24,22 @@ __pycache__/
 !/tests/*.py
 !/.github/workflows/check.yml
 !/task/score_spec.json
+
+# Orbit source only. Package outside the checkout.
+!/orbit/task.toml
+!/orbit/instruction.md
+!/orbit/README.md
+!/orbit/environment/Dockerfile
+!/orbit/environment/baseline-dev.csv
+!/orbit/environment/*.py
+!/orbit/environment/setup/*.py
+!/orbit/environment/setup/*.sh
+!/orbit/solution/solve.sh
+!/orbit/calibration/*/solve.sh
+!/orbit/tests/test.sh
+!/orbit/tests/verify.py
+!/orbit/validation/test.sh
+!/orbit/validation/verify.py
+/orbit/**/assets/
+/orbit/environment/src/
+/orbit/environment/task/

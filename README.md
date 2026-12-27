@@ -18,6 +18,7 @@
   <a href="#results"><b>Results</b></a> ·
   <a href="#task"><b>Task</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#orbit">Orbit</a> ·
   <a href="#citation"><b>Citation</b></a>
 </p>
 
@@ -56,6 +57,8 @@ Each round, the [researcher](src/research.py) selects six pairs from shuffled De
 
 ## 🚀 Quick start
 
+Use the standalone runner below to reproduce the research workflow, or [prepare an Orbit task](#orbit) to bring your own research agent.
+
 On a remote Linux host with Python 3.12, FFmpeg and ffprobe, set `PLAYABLE_FUNPLUS_API_KEY` for paid inference. A fresh two-arm Dev run makes 6,265–6,286 requests before retries, including Playbook reviews. The [dataset](https://huggingface.co/datasets/OpenRSI-Foundation/funplus-playable) is public and requires no Hugging Face login.
 
 ```bash
@@ -67,6 +70,21 @@ python scripts/run.py
 By default, both main experiments run sequentially from a shared baseline, each with ten revisions at medium effort. Use `--dev-set clean` or `--dev-set all` for one run. Public runs use Dev only. Authorized judges can opt in to the private test with `--with-test`. [Research instructions](task/instruction.md) · [Run guide](docs/running.md) · [GPT-6.2 Sol comparison](https://index.openrsi.foundation/blog/2026/openrsi-funplus/#models)
 
 Research feedback and Figure 1 use raw accuracy. The [scoring guide](docs/running.md#scoring) explains normalized rewards, penalties for hardcoded answers and API limits.
+
+<a id="orbit"></a>
+
+## Orbit
+
+The [Orbit adapter](orbit/README.md) follows Knossos Revision 1. It packages the same [scorer](src/scoring.py), [reward settings](task/score_spec.json) and [Playbook audit](src/audit.py) as the standalone runner. Each episode runs either Clean or All. The agent gets Dev accuracy and shuffled predictions. Only the final hidden score uses the log-gap reward with audit deductions.
+
+With the Python dependencies above and [Orbit](https://github.com/AgentsLastExam/orbit) installed, prepare a public calibration package outside this checkout.
+
+```bash
+python scripts/prepare_orbit.py ../playable-calibration
+orbit lint ../playable-calibration
+```
+
+Public calibration replays the recorded baseline and checks invalid submissions. Scoring edits requires [authorized judge setup](orbit/README.md#scoring-edits). No hidden clips or answers are distributed here.
 
 <a id="citation"></a>
 
